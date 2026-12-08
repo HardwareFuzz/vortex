@@ -476,8 +476,8 @@ module VX_decode import
                 op_args.alu.imm20 = `SEXT(20, iw_imm);
                 `USED_IREG (rd);
                 `USED_IREG (rs1);
-                // shamt[5] is reserved for the word shifts
-                illegal = is_itype_sh && instr[25];
+                // only ADDIW (000), SLLIW (001), SRLIW/SRAIW (101) are valid; shamt[5] is reserved
+                illegal = ((funct3 != 3'b000) && !is_itype_sh) || (is_itype_sh && instr[25]);
             end
             INST_R_W: begin
                 ex_type = EX_ALU;
@@ -495,12 +495,14 @@ module VX_decode import
                         // MULW, DIVW, DIVUW, REMW, REMUW
                         op_type = INST_OP_BITS'(m_type);
                         op_args.alu.xtype = ALU_TYPE_MULDIV;
+                        illegal = !funct3[2] && (funct3 != 3'b000);
                     end
                 `endif
                     default: begin
                         // ADDW, SUBW, SLLW, SRLW, SRAW
                         op_type = INST_OP_BITS'(r_type);
                         op_args.alu.xtype = ALU_TYPE_ARITH;
+                        illegal = (funct3 != 3'b000) && !is_itype_sh;
                     end
                 endcase
             end
@@ -545,6 +547,7 @@ module VX_decode import
             INST_JALR: begin
                 ex_type = EX_ALU;
                 op_type = INST_OP_BITS'(INST_BR_JALR);
+                illegal = (funct3 != 3'b000);
                 op_args.br.xtype  = ALU_TYPE_BRANCH;
                 op_args.br.use_PC = 0;
                 op_args.br.use_imm= 1;
