@@ -206,7 +206,7 @@ module VX_cache_repl #(
             wire rng_fb = ~(rng_state[STATE_W-1] ^ rng_state[STATE_W-2]);
             always @(posedge clk) begin
                 if (reset) begin
-                    rng_state <= {STATE_W{1'b1}};
+                    rng_state <= '0;
                 end else if (repl_valid) begin
                     rng_state <= {rng_state[STATE_W-2:0], rng_fb};
                 end
