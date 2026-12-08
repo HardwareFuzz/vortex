@@ -326,7 +326,7 @@ module VX_wctl_unit import VX_gpu_pkg::*; #(
 
     VX_pipe_register #(
         .DATAW (4 + NW_WIDTH + WCTL_WIDTH),
-        .RESETW (1)
+        .RESETW (4)
     ) wctl_reg (
         .clk      (clk),
         .reset    (reset),
