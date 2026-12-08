@@ -213,12 +213,14 @@ module VX_wctl_unit import VX_gpu_pkg::*; #(
     wire bar_rsp_valid = is_bar && execute_if.data.op_args.wctl.is_bar_arrive;
     // tmc.tmask == 0; a predicate mask with active then-lanes is never empty
     wire is_exit   = (is_tmc && ~rs1_tmask_nz) || (is_pred && ~has_then && ~rs2_tmask_nz);
-    wire is_shared = execute_if.data.header.eop && (is_bar || is_wspawn || is_exit || is_forder);
+    wire is_shared = (bar_rsp_valid && execute_if.data.header.sop)
+                  || (execute_if.data.header.eop && ((is_bar && ~bar_rsp_valid) || is_wspawn || is_exit || is_forder));
     wire sh_posted = is_shared && ~bar_rsp_valid;
 
     // Ready is decided from the opcode: whether a tmc/pred exits depends on its
     // operand mask, so every tmc/pred waits for room for a posted request.
-    wire may_share = execute_if.data.header.eop && (is_bar || is_wspawn || is_tmc || is_pred || is_forder);
+    wire may_share = (bar_rsp_valid && execute_if.data.header.sop)
+                  || (execute_if.data.header.eop && ((is_bar && ~bar_rsp_valid) || is_wspawn || is_tmc || is_pred || is_forder));
     wire may_post  = may_share && ~bar_rsp_valid;
 
     // an exit is retired by the shared unit, which deactivates the warp itself
