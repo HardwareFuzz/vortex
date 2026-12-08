@@ -327,19 +327,20 @@ module VX_decode import
 
     // A 32-bit hart has no 64-bit integer access (ld, lwu, sd), and its
     // floating-point loads and stores are FLEN wide.
-`ifdef VX_CFG_XLEN_32
     // flw/fsw, fld/fsd with a 64-bit FLEN, and Zfhmin's flh/fsh
     // Written as gates of the funct3 bits: compare nodes would sit in series
     // with the opcode decode on the illegal flag's path.
     wire ls_fp_ok = ~funct3[2] && ((funct3[1] && ~funct3[0])
                                 || ((`VX_CFG_FLEN == 64) && funct3[1] && funct3[0])
                                 || (`VX_CFG_EXT_ZFHMIN_ENABLED && ~funct3[1] && funct3[0]));
+`ifdef VX_CFG_XLEN_32
     // integer loads lb/lh/lw/lbu/lhu (0, 1, 2, 4, 5); stores sb/sh/sw (0, 1, 2)
     wire ld_ok = opcode[2] ? ls_fp_ok : ~(funct3[1] && (funct3[0] || funct3[2]));
     wire st_ok = opcode[2] ? ls_fp_ok : ~(funct3[2] || (funct3[1] && funct3[0]));
 `else
-    wire ld_ok = 1'b1;
-    wire st_ok = 1'b1;
+    // integer loads lb/lh/lw/ld/lbu/lhu/lwu (0..6); stores sb/sh/sw/sd (0..3)
+    wire ld_ok = opcode[2] ? ls_fp_ok : ~(&funct3);
+    wire st_ok = opcode[2] ? ls_fp_ok : ~funct3[2];
 `endif
 
     // A load, store or AMO encoding the decoder refuses. It is decided from the
