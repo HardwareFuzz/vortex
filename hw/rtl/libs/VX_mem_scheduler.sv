@@ -164,7 +164,8 @@ module VX_mem_scheduler #(
     wire                            mem_rsp_valid_s;
     wire [CORE_CHANNELS-1:0]        mem_rsp_mask_s;
     wire [CORE_CHANNELS-1:0][WORD_WIDTH-1:0] mem_rsp_data_s;
-    wire [MEM_TAG_WIDTH-1:0]        mem_rsp_tag_s;
+    localparam RSP_TAG_WIDTH = COALESCE_ENABLE ? REQQ_TAG_WIDTH : MEM_TAG_WIDTH;
+    wire [RSP_TAG_WIDTH-1:0]        mem_rsp_tag_s;
     wire                            mem_rsp_ready_s;
 
     wire                            crsp_valid;
@@ -273,6 +274,25 @@ module VX_mem_scheduler #(
 
     if (COALESCE_ENABLE) begin : g_coalescer
 
+        wire [MERGED_REQS-1:0]                 coal_out_rsp_mask;
+        wire [MERGED_REQS-1:0][LINE_WIDTH-1:0] coal_out_rsp_data;
+        wire [MERGED_TAG_WIDTH-1:0]            coal_out_rsp_tag;
+
+        if (MEM_BATCHES > 1) begin : g_coal_rsp_batch
+            wire [MEM_BATCH_BITS-1:0] coal_rsp_batch_idx = mem_rsp_tag[MEM_BATCH_BITS-1:0];
+            assign coal_out_rsp_tag = mem_rsp_tag[MEM_TAG_WIDTH-1:MEM_BATCH_BITS];
+            for (genvar r = 0; r < MERGED_REQS; ++r) begin : g_r
+                localparam i = r / MEM_CHANNELS;
+                localparam j = r % MEM_CHANNELS;
+                assign coal_out_rsp_mask[r] = (MEM_BATCH_BITS'(i) == coal_rsp_batch_idx) && mem_rsp_mask[j];
+                assign coal_out_rsp_data[r] = mem_rsp_data[j];
+            end
+        end else begin : g_coal_rsp_no_batch
+            assign coal_out_rsp_mask = mem_rsp_mask[MERGED_REQS-1:0];
+            assign coal_out_rsp_data = mem_rsp_data[MERGED_REQS-1:0];
+            assign coal_out_rsp_tag  = mem_rsp_tag;
+        end
+
         VX_mem_coalescer #(
             .INSTANCE_ID    (`SFORMATF(("%s-coalescer", INSTANCE_ID))),
             .NUM_REQS       (CORE_REQS),
@@ -323,9 +343,9 @@ module VX_mem_scheduler #(
 
             // Output response
             .out_rsp_valid  (mem_rsp_valid),
-            .out_rsp_mask   (mem_rsp_mask),
-            .out_rsp_data   (mem_rsp_data),
-            .out_rsp_tag    (mem_rsp_tag),
+            .out_rsp_mask   (coal_out_rsp_mask),
+            .out_rsp_data   (coal_out_rsp_data),
+            .out_rsp_tag    (coal_out_rsp_tag),
             .out_rsp_ready  (mem_rsp_ready)
         );
 
@@ -614,7 +634,7 @@ module VX_mem_scheduler #(
     end
 
     if (UUID_WIDTH != 0) begin : g_crsp_tag
-        assign crsp_tag = {mem_rsp_tag_s[MEM_TAG_WIDTH-1 -: UUID_WIDTH], ibuf_dout};
+        assign crsp_tag = {mem_rsp_tag_s[RSP_TAG_WIDTH-1 -: UUID_WIDTH], ibuf_dout};
     end else begin : g_crsp_tag_0
         assign crsp_tag = ibuf_dout;
     end
@@ -684,7 +704,7 @@ module VX_mem_scheduler #(
 
     if (UUID_WIDTH != 0) begin : g_dbg_uuid
         assign mem_req_dbg_uuid = mem_req_tag_s[MEM_TAG_WIDTH-1 -: UUID_WIDTH];
-        assign mem_rsp_dbg_uuid = mem_rsp_tag_s[MEM_TAG_WIDTH-1 -: UUID_WIDTH];
+        assign mem_rsp_dbg_uuid = mem_rsp_tag_s[RSP_TAG_WIDTH-1 -: UUID_WIDTH];
         assign rsp_dbg_uuid     = core_rsp_tag[TAG_WIDTH-1 -: UUID_WIDTH];
     end else begin : g_dbg_uuid_0
         assign mem_req_dbg_uuid = '0;
