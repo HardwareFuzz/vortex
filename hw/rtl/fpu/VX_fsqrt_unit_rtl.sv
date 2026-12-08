@@ -131,7 +131,7 @@ module VX_fsqrt_unit_rtl import VX_gpu_pkg::*, VX_fpu_pkg::*; #(
     wire [FLEN-1:0] da;
     if (HAS_D) begin : g_daz
         wire as = is_d ? ((dataa[62:52]=='0) && (|dataa[51:0])) : ((dataa[30:23]=='0) && (|dataa[22:0]));
-        assign da = (DAZ & as) ? {dataa[FLEN-1], {(FLEN-1){1'b0}}} : dataa;
+        assign da = (DAZ & as) ? (is_d ? {dataa[FLEN-1], {(FLEN-1){1'b0}}} : {dataa[FLEN-1:32], dataa[31], 31'b0}) : dataa;
     end else begin : g_daz_s
         wire as = (dataa[30:23]=='0) && (|dataa[22:0]);
         assign da = (DAZ & as) ? {dataa[31], 31'b0} : dataa;
