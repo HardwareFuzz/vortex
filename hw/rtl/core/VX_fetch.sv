@@ -66,6 +66,7 @@ module VX_fetch import VX_gpu_pkg::*; #(
     wire [NCTA_WIDTH-1:0]   rsp_cta_id;
 
     wire icache_req_fire = icache_req_valid && icache_req_ready;
+    wire tag_store_write;
 
     assign req_tag = sched_wid;
 
@@ -80,7 +81,7 @@ module VX_fetch import VX_gpu_pkg::*; #(
         .clk   (clk),
         .reset (reset),
         .read  (1'b1),
-        .write (icache_req_fire),
+        .write (tag_store_write),
         .wren  (1'b1),
         .waddr (req_tag),
         .wdata ({schedule_if.data.PC, schedule_if.data.tmask, schedule_if.data.cta_id}),
@@ -140,6 +141,7 @@ module VX_fetch import VX_gpu_pkg::*; #(
     // instead wedge the (non-rotating) scheduler on it. One-outstanding is thus
     // enforced by the scheduler's stall, not by this suppression.
     wire sched_req_valid = schedule_if.valid && ~sched_buffered;
+    assign tag_store_write = sched_req_valid && ~follow_req_valid && icache_req_ready;
 
     // Follow-up has priority; scheduler PC otherwise. Address is 4-byte
     // aligned (the decompressor uses PC[1] to select halfword).
@@ -202,6 +204,7 @@ module VX_fetch import VX_gpu_pkg::*; #(
     // ------------------------------------------------------------------------
 
     assign icache_req_valid = schedule_if.valid;
+    assign tag_store_write  = icache_req_fire;
     assign icache_req_addr  = schedule_if.data.PC[2-(`VX_CFG_XLEN-PC_BITS) +: ICACHE_ADDR_WIDTH];
     assign icache_req_wid   = sched_wid;
     assign icache_req_uuid  = schedule_if.data.uuid;
