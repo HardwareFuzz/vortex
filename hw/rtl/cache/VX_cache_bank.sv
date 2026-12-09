@@ -320,9 +320,7 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
     end
     // Queued AMO results are still writes to land in the array.
     wire no_pending_req = ~pipe_inflight && mreq_queue_empty && lazyq_empty && ~amo_commit_busy;
-`ifdef VX_CFG_CLOCK_GATING_ENABLE
     wire flush_busy;
-`endif
 
     VX_cache_flush #(
         .CACHE_SIZE (CACHE_SIZE),
@@ -350,9 +348,7 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
         // accepted at the input is still in the pipeline, so pipe_inflight holds
         // bank_empty low until allocation completes at st0.
         .mshr_empty  (mshr_valid_empty),
-    `ifdef VX_CFG_CLOCK_GATING_ENABLE
         .busy        (flush_busy),
-    `endif
         .bank_empty  (no_pending_req)
     );
 
@@ -442,7 +438,7 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
     // A core-request slot fires from a real core_req or a pending LLC AMO
     // writeback (synthetic write injected after a commit); mutually exclusive.
     // amo_commit_busy/req_input_defer enforce AMO ordering (0 for non-AMO banks).
-    wire amo_creq_path = core_req_valid && ~amo_commit_busy && ~req_input_defer;
+    wire amo_creq_path = core_req_valid && ~flush_busy && ~amo_commit_busy && ~req_input_defer;
     wire amo_wb_path   = amo_wb_pending && ~amo_hit_st1;
     wire creq_enable   = creq_grant && (amo_creq_path || amo_wb_path);
 
@@ -478,7 +474,7 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
     // slot is room enough.
     wire   lazyq_wb_block = lazyq_alm_full && (pipe_inflight || lazyq_full);
     wire   amo_wb_alm_full = mreq_resv_alm_full || lazyq_wb_block || replay_block;
-    assign core_req_ready = creq_grant_ns && ~creq_alm_full && ~mshr_alm_full && ~pipe_stall
+    assign core_req_ready = creq_grant_ns && ~flush_busy && ~creq_alm_full && ~mshr_alm_full && ~pipe_stall
                          && ~amo_commit_busy && ~req_input_defer;
 
     wire init_fire    = init_valid;

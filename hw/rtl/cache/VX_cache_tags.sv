@@ -244,8 +244,8 @@ module VX_cache_tags import VX_gpu_pkg::*; #(
         // this way's entry; a refill set its sector in the resident line's vector.
         wire [SEC-1:0] rdata_valid = valid_rdata[i];
         assign read_tag[i]   = way_filled ? rdw_tag : tag_rdata[i];
-        assign read_valid[i] = way_filled ? (rdw_refill ? (rdata_valid | rdw_sec_oh) : rdw_sec_oh)
-                                          : rdata_valid;
+        assign read_valid[i] = (way_filled ? (rdw_refill ? (rdata_valid | rdw_sec_oh) : rdw_sec_oh)
+                                           : rdata_valid) & ~rdw_vclr;
 
         // ---- decoupled per-sector dirty (writeback only) ----
         if (WRITEBACK) begin : g_dirty
