@@ -51,9 +51,31 @@ module VX_lmem_switch import VX_gpu_pkg::*; #(
     wire req_global_ready;
     wire req_local_ready;
 
+    reg sent_global, sent_local;
+
+    wire req_global_valid = lsu_in_if.req_valid && is_addr_global && !sent_global;
+    wire req_local_valid  = lsu_in_if.req_valid && is_addr_local  && !sent_local;
+
+    wire global_done = !is_addr_global || sent_global || req_global_ready;
+    wire local_done  = !is_addr_local  || sent_local  || req_local_ready;
+
     // Both subsets must be accepted before we release the LSU input.
-    assign lsu_in_if.req_ready = (!is_addr_global || req_global_ready)
-                              && (!is_addr_local  || req_local_ready);
+    assign lsu_in_if.req_ready = global_done && local_done;
+
+    always @(posedge clk) begin
+        if (reset) begin
+            sent_global <= 1'b0;
+            sent_local  <= 1'b0;
+        end else if (lsu_in_if.req_valid && lsu_in_if.req_ready) begin
+            sent_global <= 1'b0;
+            sent_local  <= 1'b0;
+        end else begin
+            if (req_global_valid && req_global_ready)
+                sent_global <= 1'b1;
+            if (req_local_valid && req_local_ready)
+                sent_local  <= 1'b1;
+        end
+    end
 
     VX_elastic_buffer #(
         .DATAW   (REQ_DATAW),
@@ -62,7 +84,7 @@ module VX_lmem_switch import VX_gpu_pkg::*; #(
     ) req_global_buf (
         .clk       (clk),
         .reset     (reset),
-        .valid_in  (lsu_in_if.req_valid && is_addr_global),
+        .valid_in  (req_global_valid),
         .data_in   ({
             global_mask,
             lsu_in_if.req_data.rw,
@@ -90,7 +112,7 @@ module VX_lmem_switch import VX_gpu_pkg::*; #(
     ) req_local_buf (
         .clk       (clk),
         .reset     (reset),
-        .valid_in  (lsu_in_if.req_valid && is_addr_local),
+        .valid_in  (req_local_valid),
         .data_in   ({
             local_mask,
             lsu_in_if.req_data.rw,
