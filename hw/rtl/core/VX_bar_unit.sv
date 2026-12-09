@@ -154,7 +154,7 @@ module VX_bar_unit import VX_gpu_pkg::*; #(
                     events_n = events_r - EVENT_WIDTH'(1);
                 end
                 // unlock warps if decrementing event to 0 and all warps have arrived
-                if ((req_data.phase == 0) && (events_r == EVENT_WIDTH'(1)) && (mask_r == active_warps)) begin
+                if ((req_data.phase == 0) && (events_r == EVENT_WIDTH'(1)) && (|active_warps) && ((mask_r & active_warps) == active_warps)) begin
                     mask_n = '0;
                     gbar_complete = 1;
                     gbar_enqueue_size_m1 = CORE_ID_WIDTH'(count_r); // was saved in barrier_arrive
@@ -165,7 +165,7 @@ module VX_bar_unit import VX_gpu_pkg::*; #(
                 if (req_data.is_sync) begin
                     gbar_waiters_n[req_data.id][req_wid] = 1;
                 end
-                if (wait_mask == active_warps && events_r == 0) begin
+                if ((|active_warps) && ((wait_mask & active_warps) == active_warps) && (events_r == 0)) begin
                     mask_n = '0;
                     gbar_complete = 1;
                     gbar_enqueue_size_m1 = CORE_ID_WIDTH'(req_data.size_m1);
