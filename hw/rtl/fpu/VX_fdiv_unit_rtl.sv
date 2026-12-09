@@ -128,8 +128,8 @@ module VX_fdiv_unit_rtl import VX_gpu_pkg::*, VX_fpu_pkg::*; #(
     if (HAS_D) begin : g_daz
         wire as = is_d ? ((dataa[62:52]=='0) && (|dataa[51:0])) : ((dataa[30:23]=='0) && (|dataa[22:0]));
         wire bs = is_d ? ((datab[62:52]=='0) && (|datab[51:0])) : ((datab[30:23]=='0) && (|datab[22:0]));
-        assign da = (DAZ & as) ? {dataa[FLEN-1], {(FLEN-1){1'b0}}} : dataa;
-        assign db = (DAZ & bs) ? {datab[FLEN-1], {(FLEN-1){1'b0}}} : datab;
+        assign da = (DAZ & as) ? (is_d ? {dataa[FLEN-1], {(FLEN-1){1'b0}}} : {dataa[FLEN-1:32], dataa[31], 31'b0}) : dataa;
+        assign db = (DAZ & bs) ? (is_d ? {datab[FLEN-1], {(FLEN-1){1'b0}}} : {datab[FLEN-1:32], datab[31], 31'b0}) : datab;
     end else begin : g_daz_s
         wire as = (dataa[30:23]=='0) && (|dataa[22:0]);
         wire bs = (datab[30:23]=='0) && (|datab[22:0]);
