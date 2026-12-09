@@ -92,26 +92,30 @@ module VX_decode import
     wire mv_fmt_supported = fmt_supported;
 `endif
 `ifdef VX_CFG_XLEN_64
-    wire icvt_int_supported = 1'b1;
+    wire icvt_int_supported = (rs2[4:2] == 3'b000);
 `else
-    wire icvt_int_supported = ~rs2[1];
+    wire icvt_int_supported = (rs2[4:1] == 4'b0000);
 `endif
-    // FCI: funct3 000 is FMV.X, 001 FCLASS; the other funct3 are reserved.
+    wire rm_valid = (funct3 != 3'b101) && (funct3 != 3'b110);
+    // FCI: validate rounding mode, funct3, and rs2 fields per RISC-V F/D spec.
     reg fci_legal;
     always @(*) begin
         case (funct5)
-            5'b00000, 5'b00001, 5'b00010, 5'b00011,
-            5'b00100, 5'b00101, 5'b01011, 5'b10100:
-                      fci_legal = fmt_supported;
-            5'b01000: fci_legal = fcvt_fmt_supported;
+            5'b00000, 5'b00001, 5'b00010, 5'b00011:
+                      fci_legal = fmt_supported && rm_valid;
+            5'b00100,
+            5'b10100: fci_legal = fmt_supported && ~funct3[2] && (funct3[1:0] != 2'b11);
+            5'b00101: fci_legal = fmt_supported && (funct3[2:1] == 2'b00);
+            5'b01011: fci_legal = fmt_supported && (rs2 == 5'b00000) && rm_valid;
+            5'b01000: fci_legal = fcvt_fmt_supported && rm_valid;
             5'b11000,
-            5'b11010: fci_legal = fmt_supported && icvt_int_supported;
-            5'b11100: fci_legal = (funct3 == 3'b000) ? mv_fmt_supported : ((funct3 == 3'b001) && fmt_supported);
-            5'b11110: fci_legal = (funct3 == 3'b000) && mv_fmt_supported;
+            5'b11010: fci_legal = fmt_supported && icvt_int_supported && rm_valid;
+            5'b11100: fci_legal = (rs2 == 5'b00000) && ((funct3 == 3'b000) ? mv_fmt_supported : ((funct3 == 3'b001) && fmt_supported));
+            5'b11110: fci_legal = (rs2 == 5'b00000) && (funct3 == 3'b000) && mv_fmt_supported;
             default:  fci_legal = 1'b0;
         endcase
     end
-    wire fp_legal = (opcode == INST_FCI) ? fci_legal : fmt_supported;
+    wire fp_legal = (opcode == INST_FCI) ? fci_legal : (fmt_supported && rm_valid);
 `endif
 `ifndef VX_CFG_EXT_A_ENABLE
     `UNUSED_VAR (funct5)
