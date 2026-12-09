@@ -39,7 +39,7 @@ module VX_serial_mul #(
     localparam Y_WIDTH = SIGNED ? `MAX(A_WIDTH, B_WIDTH) : B_WIDTH;
     localparam P_WIDTH = X_WIDTH + Y_WIDTH;
 
-    localparam CNTRW = `CLOG2(X_WIDTH);
+    localparam CNTRW = `CLOG2(Y_WIDTH);
 
     reg [LANES-1:0][X_WIDTH-1:0] a;
 	reg [LANES-1:0][Y_WIDTH-1:0] b;
@@ -61,7 +61,7 @@ module VX_serial_mul #(
         end
         cntr <= cntr - CNTRW'(1);
         if (strobe) begin
-            cntr <= CNTRW'(X_WIDTH-1);
+            cntr <= CNTRW'(Y_WIDTH-1);
         end
     end
 
